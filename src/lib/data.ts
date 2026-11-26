@@ -26,9 +26,14 @@ export async function fetchInventoryById(
   id: string
 ): Promise<InventoryItem | null> {
   const supabase = getSupabaseClient();
-  if (!supabase) {
-    return getDemoInventory().find((i) => i.id === id) ?? null;
-  }
+
+  // Always check demo/seed data first so IDs like "inv-1" resolve correctly
+  // even when Supabase is configured (Supabase won't have seed IDs)
+  const demoItem = getDemoInventory().find((i) => i.id === id);
+  if (demoItem) return demoItem;
+
+  if (!supabase) return null;
+
   const { data, error } = await supabase
     .from("inventory")
     .select("*")
@@ -42,9 +47,13 @@ export async function fetchProjectBySlug(
   slug: string
 ): Promise<ProjectItem | null> {
   const supabase = getSupabaseClient();
-  if (!supabase) {
-    return getDemoProjects().find((p) => p.slug === slug) ?? null;
-  }
+
+  // Always check demo/seed data first so slugs like "atrium-hill" resolve correctly
+  const demoProject = getDemoProjects().find((p) => p.slug === slug);
+  if (demoProject) return demoProject;
+
+  if (!supabase) return null;
+
   const { data, error } = await supabase
     .from("projects")
     .select("*")
@@ -68,8 +77,9 @@ export async function fetchInventory(): Promise<{
     .select("*")
     .order("created_at", { ascending: false });
 
-  if (error || !data) {
-    console.error("Supabase inventory fetch error:", error?.message);
+  if (error || !data || data.length === 0) {
+    // Supabase connected but empty / errored — show seed data so site isn't blank
+    console.error("Supabase inventory fetch error or empty:", error?.message);
     return { items: getDemoInventory(), mode: "demo" };
   }
 
@@ -158,8 +168,8 @@ export async function fetchProjects(): Promise<{
     .select("*")
     .order("created_at", { ascending: false });
 
-  if (error || !data) {
-    console.error("Supabase projects fetch error:", error?.message);
+  if (error || !data || data.length === 0) {
+    console.error("Supabase projects fetch error or empty:", error?.message);
     return { items: getDemoProjects(), mode: "demo" };
   }
 
